@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanDrop — Rubbish & Laundry Pickup (Accra)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            waste: { DEFAULT: '#10B981', dark: '#059669', light: '#D1FAE5' },
+            laundry: { DEFAULT: '#0EA5E9', dark: '#0284C7', light: '#E0F2FE' },
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      min-height: 100vh;
+    }
+    /* Hide scrollbars cleanly inside phone frame */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Simulated Map grid pattern */
+    .map-bg {
+      background-color: #eef4f0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: #10B981;
+      animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+      z-index: 0;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex items-start justify-center sm:py-6 sm:px-4 text-slate-900">
+
+  <!-- Mobile App Shell -->
+  <div class="w-full sm:max-w-[430px] min-h-screen sm:min-h-[844px] sm:max-h-[90vh] bg-slate-50 sm:rounded-[2.25rem] sm:shadow-2xl sm:border-[6px] sm:border-slate-900 flex flex-col overflow-hidden relative">
+
+    <!-- Top Persistent Role Switcher Bar -->
+    <header class="bg-slate-900 text-white px-3 pt-3 pb-2.5 shrink-0 z-30">
+      <div class="flex items-center justify-between mb-2 px-1">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-sky-500 flex items-center justify-center shadow">
+            <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+          </div>
+          <div>
+            <h1 class="text-sm font-bold leading-none tracking-tight">CleanDrop</h1>
+            <p class="text-[10px] text-slate-400 mt-0.5">Accra Prototype • Interactive</p>
+          </div>
+        </div>
+        <button id="resetDemoBtn" title="Reset sample data" class="text-[11px] font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-full transition flex items-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+          Reset
+        </button>
+      </div>
+
+      <!-- 3-Way Role Switcher -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-800/90 p-1 rounded-xl" role="tablist">
+        <button onclick="switchRole('household')" id="role-household" class="role-btn py-1.5 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-sm">
+          <i data-lucide="home" class="w-3.5 h-3.5"></i>
+          <span>Household</span>
+        </button>
+        <button onclick="switchRole('collector')" id="role-collector" class="role-btn py-1.5 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white relative">
+          <i data-lucide="truck" class="w-3.5 h-3.5"></i>
+          <span>Collector</span>
+          <span id="badge-collector" class="hidden absolute -top-1 -right-0.5 bg-emerald-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">1</span>
+        </button>
+        <button onclick="switchRole('laundry')" id="role-laundry" class="role-btn py-1.5 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white relative">
+          <i data-lucide="shirt" class="w-3.5 h-3.5"></i>
+          <span>Laundry</span>
+          <span id="badge-laundry" class="hidden absolute -top-1 -right-0.5 bg-sky-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">1</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable App Viewport -->
+    <main id="appViewport" class="flex-1 overflow-y-auto no-scrollbar pb-8">
+
+      <!-- ========================================= -->
+      <!-- VIEW 1: HOUSEHOLD (CUSTOMER)              -->
+      <!-- ========================================= -->
+      <section id="view-household" class="animate-fade-up">
+        <!-- Greeting + Area Selector -->
+        <div class="bg-white px-4 pt-4 pb-3 border-b border-slate-100">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-xs font-medium text-slate-500">Good afternoon 👋</p>
+              <h2 class="text-lg font-bold text-slate-900 tracking-tight">What needs pickup today?</h2>
+            </div>
+            <div class="relative">
+              <label for="areaSelect" class="sr-only">Select Area</label>
+              <div class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200/70 transition rounded-full pl-2.5 pr-2 py-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                <select id="areaSelect" onchange="updateArea(this.value)" class="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1">
+                  <option value="Tantra Hills">Tantra Hills</option>
+                  <option value="Dome">Dome</option>
+                  <option value="Achimota">Achimota</option>
+                  <option value="Spintex">Spintex</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Service Tabs: Rubbish Pickup vs Laundry Service -->
+          <div class="grid grid-cols-2 gap-2 mt-4">
+            <button onclick="switchServiceTab('waste')" id="tab-waste" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm transition border-2 border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              Rubbish Pickup
+            </button>
+            <button onclick="switchServiceTab('laundry')" id="tab-laundry" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm transition border-2 border-slate-200 bg-white text-slate-600 hover:border-sky-300">
+              <i data-lucide="shirt" class="w-4 h-4"></i>
+              Laundry Service
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB A: RUBBISH PICKUP FORM -->
+        <div id="service-waste" class="px-4 pt-4 space-y-4">
+          <!-- Simulated Interactive Map Card -->
+          <div class="map-bg rounded-2xl border border-slate-200 h-36 relative overflow-hidden shadow-inner">
+            <!-- Decorative roads -->
+            <div class="absolute top-1/2 left-0 right-0 h-3.5 bg-white/90 -translate-y-1/2 rotate-2 shadow-sm"></div>
+            <div class="absolute top-0 bottom-0 left-1/3 w-3 bg-white/90 -rotate-6 shadow-sm"></div>
+
+            <!-- Nearby Aboboyaa riders -->
+            <div class="absolute top-5 left-10 flex flex-col items-center">
+              <div class="bg-white p-1.5 rounded-full shadow-md border border-emerald-200">
+                <i data-lucide="truck" class="w-3.5 h-3.5 text-emerald-600"></i>
+              </div>
+              <span class="text-[9px] font-bold bg-slate-900/80 text-white px-1.5 py-0.5 rounded mt-0.5">3 min</span>
+            </div>
+            <div class="absolute bottom-4 right-9 flex flex-col items-center">
+              <div class="bg-white p-1.5 rounded-full shadow-md border border-emerald-200">
+                <i data-lucide="truck" class="w-3.5 h-3.5 text-emerald-600"></i>
+              </div>
+              <span class="text-[9px] font-bold bg-slate-900/80 text-white px-1.5 py-0.5 rounded mt-0.5">5 min</span>
+            </div>
+
+            <!-- Center House Pin -->
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+              <div class="relative w-8 h-8 flex items-center justify-center pulse-ring">
+                <div class="relative z-10 w-7 h-7 bg-emerald-500 text-white rounded-full shadow-lg flex items-center justify-center border-2 border-white">
+                  <i data-lucide="map-pin" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <span id="mapAreaLabel" class="mt-1 bg-white/95 backdrop-blur px-2 py-0.5 rounded-full text-[10px] font-bold text-slate-800 shadow border border-slate-200">
+                Tantra Hills, Accra
+              </span>
+            </div>
+
+            <!-- Status Pill -->
+            <div class="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur px-2 py-1 rounded-full text-[10px] font-semibold text-emerald-700 shadow-sm flex items-center gap-1 border border-emerald-100">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              4 Aboboyaa nearby
+            </div>
+          </div>
+
+          <!-- Load Size Selection -->
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Choose a Collector</h3>
+            <div id="wasteCollectorSelector" class="grid grid-cols-2 gap-2 mb-3">
+              <!-- Dynamically rendered -->
+            </div>
+
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">2. Select Rubbish Load Size</h3>
+            <div id="wasteSizeCards" class="space-y-2">
+              <!-- Dynamically rendered -->
+            </div>
+          </div>
+
+          <!-- Landmark Input -->
+          <div>
+            <label for="wasteLandmark" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">3. Pickup Landmark / Gate Description</label>
+            <div class="relative">
+              <i data-lucide="navigation" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="wasteLandmark" type="text" placeholder="e.g., Near Tantra Hills roundabout, blue gate" class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <!-- Schedule & Payment Toggles -->
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">4. Pickup Time</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="selectWasteSchedule('Instant Pickup')" id="w-sched-instant" class="py-2 px-3 rounded-xl text-xs font-semibold border-2 border-emerald-500 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5">
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i> Instant Pickup
+                </button>
+                <button type="button" onclick="selectWasteSchedule('Schedule Later')" id="w-sched-later" class="py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5">
+                  <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> Schedule Later
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">5. Payment Method</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="selectWastePayment('Cash')" id="w-pay-cash" class="py-2 px-3 rounded-xl text-xs font-semibold border-2 border-emerald-500 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5">
+                  <i data-lucide="banknote" class="w-3.5 h-3.5"></i> Cash on Pickup
+                </button>
+                <button type="button" onclick="selectWastePayment('MoMo')" id="w-pay-momo" class="py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5">
+                  <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> MoMo / Telecel
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Book Collector CTA -->
+          <button onclick="bookWasteOrder()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2">
+            <i data-lucide="truck" class="w-4 h-4"></i>
+            <span id="bookWasteBtnText">Book Collector Now • GH¢ 20</span>
+          </button>
+        </div>
+
+        <!-- TAB B: LAUNDRY SERVICE FORM -->
+        <div id="service-laundry" class="px-4 pt-4 space-y-4 hidden">
+          <!-- Hero Banner -->
+          <div class="rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 p-4 text-white shadow-md flex items-center justify-between">
+            <div>
+              <span class="inline-block bg-white/20 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1">Independent Shop Pricing</span>
+              <h3 class="font-bold text-base leading-snug">Compare & pay shop rates</h3>
+              <p class="text-xs text-sky-100 mt-0.5">Doorstep pickup in <span id="laundryAreaText">Tantra Hills</span></p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+              <i data-lucide="shirt" class="w-6 h-6 text-white"></i>
+            </div>
+          </div>
+
+          <!-- Choose Laundry Shop (Each sets its own prices) -->
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Choose a Laundry Shop</h3>
+            <div id="laundryShopSelector" class="grid grid-cols-2 gap-2">
+              <!-- Dynamically rendered -->
+            </div>
+          </div>
+
+          <!-- Service Tier Modifier -->
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">2. Select Service Tier</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectLaundryTier('Wash & Fold')" data-tier="Wash & Fold" class="laundry-tier-btn p-2.5 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-800 text-center transition shadow-sm">
+                <p class="font-bold text-xs leading-tight">Wash & Fold</p>
+                <p id="tier-sub-fold" class="text-[10px] font-semibold text-sky-600 mt-0.5">Base price</p>
+              </button>
+              <button type="button" onclick="selectLaundryTier('Wash & Iron')" data-tier="Wash & Iron" class="laundry-tier-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-sky-300 text-center transition">
+                <p class="font-bold text-xs leading-tight">Wash & Iron</p>
+                <p id="tier-sub-iron" class="text-[10px] font-semibold text-slate-500 mt-0.5">+GH¢ 3/item</p>
+              </button>
+              <button type="button" onclick="selectLaundryTier('Dry Clean')" data-tier="Dry Clean" class="laundry-tier-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-sky-300 text-center transition">
+                <p class="font-bold text-xs leading-tight">Dry Clean</p>
+                <p id="tier-sub-dry" class="text-[10px] font-semibold text-slate-500 mt-0.5">+GH¢ 10/item</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Itemized Garment Catalog -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Select Garments & Items</h3>
+              <button type="button" onclick="clearLaundryCart()" id="clearCartBtn" class="hidden text-[11px] font-semibold text-rose-600 hover:text-rose-700">Clear all</button>
+            </div>
+
+            <!-- Category Tabs (Horizontal Scroll) -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2">
+              <button type="button" onclick="filterLaundryCategory('All')" data-cat="All" class="laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-600 text-white shadow-sm transition">All</button>
+              <button type="button" onclick="filterLaundryCategory('Everyday')" data-cat="Everyday" class="laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:border-sky-300 transition">Everyday</button>
+              <button type="button" onclick="filterLaundryCategory('Traditional & Formal')" data-cat="Traditional & Formal" class="laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:border-sky-300 transition">Traditional & Formal</button>
+              <button type="button" onclick="filterLaundryCategory('Basics')" data-cat="Basics" class="laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:border-sky-300 transition">Basics</button>
+              <button type="button" onclick="filterLaundryCategory('Bedding & Home')" data-cat="Bedding & Home" class="laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:border-sky-300 transition">Bedding & Home</button>
+            </div>
+
+            <!-- Catalog Items Container -->
+            <div id="laundryCatalogList" class="space-y-2 mt-1 max-h-[320px] overflow-y-auto no-scrollbar pr-0.5">
+              <!-- Dynamically rendered -->
+            </div>
+          </div>
+
+          <!-- Pickup Landmark -->
+          <div>
+            <label for="laundryLandmark" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">4. Pickup Landmark</label>
+            <div class="relative">
+              <i data-lucide="navigation" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="laundryLandmark" type="text" placeholder="e.g., Dome Pillar 2, cream house with black gate" class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+            </div>
+          </div>
+
+          <!-- Pickup Window Selector -->
+          <div>
+            <label for="laundryWindow" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">5. Pickup Window</label>
+            <select id="laundryWindow" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="Today, 3:00 PM – 5:00 PM">Today, 3:00 PM – 5:00 PM</option>
+              <option value="Today, 5:00 PM – 7:00 PM">Today, 5:00 PM – 7:00 PM</option>
+              <option value="Tomorrow, 8:00 AM – 10:00 AM">Tomorrow, 8:00 AM – 10:00 AM</option>
+              <option value="Tomorrow, 12:00 PM – 2:00 PM">Tomorrow, 12:00 PM – 2:00 PM</option>
+            </select>
+          </div>
+
+          <!-- Payment Method -->
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">6. Payment Method</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="selectLaundryPayment('Cash')" id="l-pay-cash" class="py-2 px-3 rounded-xl text-xs font-semibold border-2 border-sky-500 bg-sky-50 text-sky-700 flex items-center justify-center gap-1.5">
+                <i data-lucide="banknote" class="w-3.5 h-3.5"></i> Cash on Pickup
+              </button>
+              <button type="button" onclick="selectLaundryPayment('MoMo')" id="l-pay-momo" class="py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> MoMo / Telecel
+              </button>
+            </div>
+          </div>
+
+          <!-- Sticky Live Order Summary & Book CTA -->
+          <div class="sticky bottom-0 -mx-4 px-4 pt-3 pb-3 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-8px_20px_-8px_rgba(15,23,42,0.12)] z-20">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <p id="laundrySummaryCount" class="text-xs font-bold text-slate-900">0 items selected</p>
+                <p id="laundrySummaryTier" class="text-[11px] text-slate-500">Wash & Fold (Base price)</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Subtotal</p>
+                <p id="laundrySummaryTotal" class="text-lg font-extrabold text-sky-700 leading-none">GH¢ 0</p>
+              </div>
+            </div>
+            <button onclick="bookLaundryOrder()" id="bookLaundryBtn" class="w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-sky-600/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="shirt" class="w-4 h-4"></i>
+              <span id="bookLaundryBtnText">Select items to book laundry</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================= -->
+      <!-- VIEW 2: COLLECTOR (WASTE RIDER)           -->
+      <!-- ========================================= -->
+      <section id="view-collector" class="hidden px-4 pt-4 space-y-4 animate-fade-up">
+        <!-- Online/Offline & Earnings Card -->
+        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-lg">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs text-emerald-100 font-medium">Collector Partner Portal</p>
+              <h2 id="collectorPartnerHeaderName" class="text-lg font-bold">Kwame Mensah</h2>
+            </div>
+            <!-- Toggle Switch -->
+            <button onclick="toggleOnline('collector')" id="collectorOnlineToggle" class="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0">
+              <span id="collectorStatusDot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+              <span id="collectorStatusText">Online</span>
+            </button>
+          </div>
+          <!-- Switch which collector you are managing -->
+          <div class="mt-3 flex items-center gap-2">
+            <label for="partnerCollectorSelect" class="text-[11px] text-emerald-100 font-medium shrink-0">Managing:</label>
+            <select id="partnerCollectorSelect" onchange="switchManagedCollector(this.value)" class="flex-1 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-white/20 focus:outline-none">
+              <option value="col_kwame" class="text-slate-900">Kwame Mensah (Aboboyaa)</option>
+              <option value="col_kojo" class="text-slate-900">Kojo Waste Services (Mini-Truck)</option>
+            </select>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/20 grid grid-cols-3 gap-2">
+            <div>
+              <p class="text-[10px] text-emerald-100">Net Take-Home</p>
+              <p id="collectorEarnings" class="text-xl font-extrabold">GH¢ 126</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-emerald-100">App Fee (10%)</p>
+              <p id="collectorFeeTotal" class="text-xl font-extrabold text-emerald-200">GH¢ 14</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-emerald-100">Completed</p>
+              <p id="collectorCompletedCount" class="text-xl font-extrabold">3</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Partner Sub-Tabs: Jobs Queue vs Set My Prices -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+          <button type="button" onclick="switchCollectorPartnerTab('jobs')" id="cpartner-tab-jobs" class="py-2 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-sm transition flex items-center justify-center gap-1.5">
+            <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Orders Queue
+          </button>
+          <button type="button" onclick="switchCollectorPartnerTab('pricing')" id="cpartner-tab-pricing" class="py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="tags" class="w-3.5 h-3.5"></i> Set My Prices
+          </button>
+        </div>
+
+        <!-- Incoming Jobs Queue -->
+        <div id="collectorPartnerJobsPanel">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Waste Pickup Requests</h3>
+            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Live Queue</span>
+          </div>
+          <div id="collectorJobsList" class="space-y-3">
+            <!-- Dynamically rendered -->
+          </div>
+        </div>
+
+        <!-- Collector Custom Pricing Editor -->
+        <div id="collectorPartnerPricingPanel" class="hidden space-y-3">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-start gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <p class="text-[11px] text-emerald-800 leading-relaxed">
+              Every collector sets their own pickup rates. Changes you make here update <strong>immediately</strong> for households booking <strong id="pricingCollectorNameLabel">Kwame Mensah</strong>.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Pickup Rates (GH¢)</h4>
+              <button type="button" onclick="resetCurrentCollectorPrices()" class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">Reset defaults</button>
+            </div>
+            <div id="collectorPricingList" class="space-y-2">
+              <!-- Dynamically rendered -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================= -->
+      <!-- VIEW 3: LAUNDRY PARTNER                   -->
+      <!-- ========================================= -->
+      <section id="view-laundry" class="hidden px-4 pt-4 space-y-4 animate-fade-up">
+        <!-- Online/Offline & Earnings Card -->
+        <div class="bg-gradient-to-br from-sky-600 to-blue-700 rounded-2xl p-4 text-white shadow-lg">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs text-sky-100 font-medium">Laundry Partner Portal</p>
+              <h2 id="laundryPartnerHeaderName" class="text-lg font-bold">FreshPress Accra</h2>
+            </div>
+            <!-- Toggle Switch -->
+            <button onclick="toggleOnline('laundry')" id="laundryOnlineToggle" class="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0">
+              <span id="laundryStatusDot" class="w-2 h-2 rounded-full bg-sky-200"></span>
+              <span id="laundryStatusText">Online</span>
+            </button>
+          </div>
+          <!-- Switch which laundry shop you are managing -->
+          <div class="mt-3 flex items-center gap-2">
+            <label for="partnerShopSelect" class="text-[11px] text-sky-100 font-medium shrink-0">Managing:</label>
+            <select id="partnerShopSelect" onchange="switchManagedShop(this.value)" class="flex-1 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-white/20 focus:outline-none">
+              <option value="shop_freshpress" class="text-slate-900">FreshPress Accra</option>
+              <option value="shop_sparkle" class="text-slate-900">Sparkle Laundry Hub</option>
+            </select>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/20 grid grid-cols-3 gap-2">
+            <div>
+              <p class="text-[10px] text-sky-100">Net Take-Home</p>
+              <p id="laundryEarnings" class="text-xl font-extrabold">GH¢ 202.50</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-sky-100">App Fee (10%)</p>
+              <p id="laundryFeeTotal" class="text-xl font-extrabold text-sky-200">GH¢ 22.50</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-sky-100">Completed</p>
+              <p id="laundryCompletedCount" class="text-xl font-extrabold">4</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Partner Sub-Tabs: Orders Queue vs Set My Prices -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+          <button type="button" onclick="switchLaundryPartnerTab('jobs')" id="lpartner-tab-jobs" class="py-2 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition flex items-center justify-center gap-1.5">
+            <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Orders Queue
+          </button>
+          <button type="button" onclick="switchLaundryPartnerTab('pricing')" id="lpartner-tab-pricing" class="py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="tags" class="w-3.5 h-3.5"></i> Set My Prices
+          </button>
+        </div>
+
+        <!-- Incoming Jobs Queue -->
+        <div id="laundryPartnerJobsPanel">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Laundry Pickup Requests</h3>
+            <span class="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">Live Queue</span>
+          </div>
+          <div id="laundryJobsList" class="space-y-3">
+            <!-- Dynamically rendered -->
+          </div>
+        </div>
+
+        <!-- Laundry Shop Custom Pricing Editor -->
+        <div id="laundryPartnerPricingPanel" class="hidden space-y-3">
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 flex items-start gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-sky-600 shrink-0 mt-0.5"></i>
+            <p class="text-[11px] text-sky-800 leading-relaxed">
+              Every laundry shop sets its own per-item prices. Changes you make here update <strong>immediately</strong> for households booking <strong id="pricingShopNameLabel">FreshPress Accra</strong>.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Service Tier Add-ons (GH¢ / item)</h4>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] font-bold text-slate-800 mb-1">Wash & Iron</p>
+                <div class="flex items-center gap-1">
+                  <span class="text-xs font-bold text-slate-500">+GH¢</span>
+                  <input id="editAddonIron" type="number" min="0" step="1" onchange="updateShopTierAddon('Wash & Iron', this.value)" class="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-sky-700 text-right focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] font-bold text-slate-800 mb-1">Dry Clean</p>
+                <div class="flex items-center gap-1">
+                  <span class="text-xs font-bold text-slate-500">+GH¢</span>
+                  <input id="editAddonDry" type="number" min="0" step="1" onchange="updateShopTierAddon('Dry Clean', this.value)" class="w-full px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-sky-700 text-right focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Per-Item Prices (GH¢)</h4>
+              <button type="button" onclick="resetCurrentShopPrices()" class="text-[11px] font-semibold text-sky-600 hover:text-sky-700">Reset defaults</button>
+            </div>
+            <div id="partnerPricingList" class="space-y-2">
+              <!-- Dynamically rendered -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Orders Section (Household) -->
+      <section id="activeOrdersSection" class="px-4 pt-6 pb-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Active Orders</h3>
+          <span id="orderCountLabel" class="text-[11px] font-semibold text-slate-500">2 orders</span>
+        </div>
+        <div id="householdOrdersList" class="space-y-3">
+          <!-- Dynamically rendered -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notifications Container -->
+    <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[90%] max-w-[380px] z-50 space-y-2 pointer-events-none"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cleandrop_accra_state_v4';
+    const COMMISSION_RATE = 0.10; // 10% CleanDrop platform commission on completed orders
+
+    function getCommissionBreakdown(grossAmount) {
+      const fee = Math.round(grossAmount * COMMISSION_RATE * 100) / 100;
+      const net = Math.round((grossAmount - fee) * 100) / 100;
+      return { fee, net };
+    }
+
+    function formatGHS(amount) {
+      return Number.isInteger(amount) ? `GH¢ ${amount}` : `GH¢ ${amount.toFixed(2)}`;
+    }
+
+    const WASTE_CATALOG = [
+      { id: '1–2 Bags', desc: 'Standard household polythene bags', price: 20, icon: 'shopping-bag' },
+      { id: 'Full Wheelie Bin', desc: '240L Zoomlion-style bin pickup', price: 45, icon: 'trash-2' },
+      { id: 'Bulky / Construction', desc: 'Broken furniture, debris, heavy load', price: 80, icon: 'package' }
+    ];
+
+    function buildDefaultWastePrices(offset = 0) {
+      const map = {};
+      WASTE_CATALOG.forEach(item => {
+        map[item.id] = Math.max(5, item.price + offset);
+      });
+      return map;
+    }
+
+    const LAUNDRY_CATALOG = [
+      // Everyday
+      { id: 'shirt', name: 'Shirt / T-Shirt', category: 'Everyday', price: 10 },
+      { id: 'jeans', name: 'Jeans', category: 'Everyday', price: 15 },
+      { id: 'trousers', name: 'Trousers / Chinos', category: 'Everyday', price: 12 },
+      { id: 'shorts', name: 'Shorts', category: 'Everyday', price: 8 },
+      { id: 'dress', name: 'Dress / Gown', category: 'Everyday', price: 18 },
+      { id: 'hoodie', name: 'Hoodie / Sweater', category: 'Everyday', price: 16 },
+      // Traditional & Formal
+      { id: 'smock', name: 'Smock / Fugu', category: 'Traditional & Formal', price: 25 },
+      { id: 'kaftan', name: 'Kaftan / Jalabiya', category: 'Traditional & Formal', price: 22 },
+      { id: 'suit', name: 'Suit 2-Piece', category: 'Traditional & Formal', price: 45 },
+      { id: 'blazer', name: 'Blazer / Jacket', category: 'Traditional & Formal', price: 25 },
+      // Basics
+      { id: 'singlet', name: 'Singlet / Vest', category: 'Basics', price: 5 },
+      { id: 'boxers', name: 'Boxers / Underwear', category: 'Basics', price: 5 },
+      { id: 'socks', name: 'Socks (pair)', category: 'Basics', price: 4 },
+      // Bedding & Home
+      { id: 'bedsheet', name: 'Bedsheet', category: 'Bedding & Home', price: 18 },
+      { id: 'pillowcase', name: 'Pillowcase', category: 'Bedding & Home', price: 6 },
+      { id: 'blanket', name: 'Blanket / Duvet', category: 'Bedding & Home', price: 35 },
+      { id: 'towel', name: 'Towel', category: 'Bedding & Home', price: 10 },
+      { id: 'curtains', name: 'Curtains (per panel)', category: 'Bedding & Home', price: 20 }
+    ];
+
+    function buildDefaultPrices(offset = 0) {
+      const map = {};
+      LAUNDRY_CATALOG.forEach(item => {
+        map[item.id] = Math.max(1, item.price + offset);
+      });
+      return map;
+    }
+
+    const DEFAULT_STATE = {
+      area: 'Tantra Hills',
+      collectorOnline: true,
+      laundryOnline: true,
+      collectorBaseEarnings: 140,
+      collectorBaseCompleted: 3,
+      laundryBaseEarnings: 225,
+      laundryBaseCompleted: 4,
+      managedCollectorId: 'col_kwame',
+      wasteCollectors: [
+        {
+          id: 'col_kwame',
+          name: 'Kwame Mensah',
+          vehicle: 'Aboboyaa',
+          area: 'Tantra Hills / Dome',
+          rating: 4.9,
+          prices: buildDefaultWastePrices(0)
+        },
+        {
+          id: 'col_kojo',
+          name: 'Kojo Waste Services',
+          vehicle: 'Mini-Truck',
+          area: 'Achimota / Dome',
+          rating: 4.7,
+          prices: buildDefaultWastePrices(-3)
+        }
+      ],
+      managedShopId: 'shop_freshpress',
+      laundryShops: [
+        {
+          id: 'shop_freshpress',
+          name: 'FreshPress Accra',
+          area: 'Dome / Pillar 2',
+          rating: 4.8,
+          tierAddons: { 'Wash & Fold': 0, 'Wash & Iron': 3, 'Dry Clean': 10 },
+          prices: buildDefaultPrices(0)
+        },
+        {
+          id: 'shop_sparkle',
+          name: 'Sparkle Laundry Hub',
+          area: 'Tantra Hills',
+          rating: 4.6,
+          tierAddons: { 'Wash & Fold': 0, 'Wash & Iron': 2, 'Dry Clean': 8 },
+          prices: buildDefaultPrices(-2)
+        }
+      ],
+      orders: [
+        {
+          id: 'CD-W101',
+          type: 'waste',
+          collectorId: 'col_kwame',
+          collectorName: 'Kwame Mensah',
+          title: 'Full Wheelie Bin',
+          qty: 1,
+          price: 45,
+          area: 'Tantra Hills',
+          landmark: 'Near Tantra Hills roundabout, blue gate',
+          schedule: 'Instant Pickup',
+          payment: 'MoMo',
+          distance: '1.2 km',
+          status: 'pending',
+          createdAt: '2 mins ago'
+        },
+        {
+          id: 'CD-L201',
+          type: 'laundry',
+          shopId: 'shop_freshpress',
+          shopName: 'FreshPress Accra',
+          title: 'Wash & Iron',
+          tierAddon: 3,
+          items: [
+            { name: 'Jeans', qty: 2, unitPrice: 15 },
+            { name: 'Smock / Fugu', qty: 1, unitPrice: 25 },
+            { name: 'Shirt / T-Shirt', qty: 3, unitPrice: 10 }
+          ],
+          qty: 6,
+          price: 103,
+          area: 'Dome',
+          landmark: 'Dome Pillar 2, cream house with black gate',
+          schedule: 'Today, 3:00 PM – 5:00 PM',
+          payment: 'Cash',
+          distance: '2.1 km',
+          status: 'pending',
+          createdAt: '5 mins ago'
+        }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.wasteCollectors) || parsed.wasteCollectors.length === 0) {
+          parsed.wasteCollectors = JSON.parse(JSON.stringify(DEFAULT_STATE.wasteCollectors));
+        }
+        if (!parsed.managedCollectorId) parsed.managedCollectorId = parsed.wasteCollectors[0].id;
+        if (!Array.isArray(parsed.laundryShops) || parsed.laundryShops.length === 0) {
+          parsed.laundryShops = JSON.parse(JSON.stringify(DEFAULT_STATE.laundryShops));
+        }
+        if (!parsed.managedShopId) parsed.managedShopId = parsed.laundryShops[0].id;
+        return parsed;
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors in restricted frames
+      }
+    }
+
+    // Form selections (temporary UI state)
+    let wasteForm = {
+      collectorId: state.wasteCollectors[0].id,
+      size: '1–2 Bags',
+      price: 20,
+      schedule: 'Instant Pickup',
+      payment: 'Cash'
+    };
+    let laundryForm = {
+      shopId: state.laundryShops[0].id,
+      tier: 'Wash & Fold',
+      category: 'All',
+      cart: {}, // { itemId: qty }
+      payment: 'Cash'
+    };
+    let currentRole = 'household';
+    let collectorPartnerTab = 'jobs';
+    let laundryPartnerTab = 'jobs';
+
+    function switchRole(role) {
+      currentRole = role;
+      ['household', 'collector', 'laundry'].forEach(r => {
+        const view = document.getElementById(`view-${r}`);
+        if (view) view.classList.toggle('hidden', r !== role);
+        const btn = document.getElementById(`role-${r}`);
+        if (btn) {
+          btn.className = (r === role)
+            ? 'role-btn py-1.5 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-sm relative'
+            : 'role-btn py-1.5 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white relative';
+        }
+      });
+      const activeSection = document.getElementById('activeOrdersSection');
+      if (activeSection) activeSection.classList.toggle('hidden', role !== 'household');
+      renderAll();
+    }
+
+    function switchServiceTab(tab) {
+      const wasteDiv = document.getElementById('service-waste');
+      const laundryDiv = document.getElementById('service-laundry');
+      const wasteTab = document.getElementById('tab-waste');
+      const laundryTab = document.getElementById('tab-laundry');
+
+      if (tab === 'waste') {
+        wasteDiv.classList.remove('hidden');
+        laundryDiv.classList.add('hidden');
+        wasteTab.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm transition border-2 border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm';
+        laundryTab.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm transition border-2 border-slate-200 bg-white text-slate-600 hover:border-sky-300';
+      } else {
+        wasteDiv.classList.add('hidden');
+        laundryDiv.classList.remove('hidden');
+        laundryTab.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm transition border-2 border-sky-500 bg-sky-50 text-sky-700 shadow-sm';
+        wasteTab.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm transition border-2 border-slate-200 bg-white text-slate-600 hover:border-emerald-300';
+      }
+    }
+
+    function updateArea(area) {
+      state.area = area;
+      saveState();
+      renderAll();
+    }
+
+    // ---------------------------------------------------------
+    // HOUSEHOLD: RUBBISH PICKUP & COLLECTOR PRICING
+    // ---------------------------------------------------------
+    function getCollectorById(collectorId) {
+      return state.wasteCollectors.find(c => c.id === collectorId) || state.wasteCollectors[0];
+    }
+
+    function getSelectedWasteCollector() {
+      return getCollectorById(wasteForm.collectorId);
+    }
+
+    function getWastePriceForCollector(collector, sizeId) {
+      if (collector && collector.prices && typeof collector.prices[sizeId] === 'number') {
+        return collector.prices[sizeId];
+      }
+      const meta = WASTE_CATALOG.find(i => i.id === sizeId);
+      return meta ? meta.price : 0;
+    }
+
+    function selectWasteCollector(collectorId) {
+      wasteForm.collectorId = collectorId;
+      const collector = getSelectedWasteCollector();
+      wasteForm.price = getWastePriceForCollector(collector, wasteForm.size);
+      renderWasteCollectorSelector();
+      renderWasteSizeCards();
+      updateWasteBookButton();
+    }
+
+    function renderWasteCollectorSelector() {
+      const container = document.getElementById('wasteCollectorSelector');
+      if (!container) return;
+      container.innerHTML = state.wasteCollectors.map(col => {
+        const active = col.id === wasteForm.collectorId;
+        const basePrice = getWastePriceForCollector(col, '1–2 Bags');
+        return `
+          <button type="button" onclick="selectWasteCollector('${col.id}')" class="text-left p-2.5 rounded-xl border-2 transition ${active ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-300'}">
+            <div class="flex items-center justify-between gap-1">
+              <p class="font-bold text-xs text-slate-900 truncate">${col.name}</p>
+              <span class="text-[10px] font-bold text-amber-600 shrink-0">★ ${col.rating}</span>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-0.5 truncate">${col.vehicle} • ${col.area}</p>
+            <p class="text-[10px] font-semibold ${active ? 'text-emerald-700' : 'text-slate-600'} mt-1">1–2 Bags: GH¢ ${basePrice}</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderWasteSizeCards() {
+      const container = document.getElementById('wasteSizeCards');
+      if (!container) return;
+      const collector = getSelectedWasteCollector();
+      container.innerHTML = WASTE_CATALOG.map(item => {
+        const price = getWastePriceForCollector(collector, item.id);
+        const active = wasteForm.size === item.id;
+        return `
+          <button type="button" onclick="selectWasteSize('${item.id}')" class="waste-size-card w-full text-left p-3 rounded-xl border-2 ${active ? 'border-emerald-500 bg-emerald-50/70 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-300'} transition flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl ${active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'} flex items-center justify-center shrink-0">
+                <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="font-bold text-sm text-slate-900">${item.id}</p>
+                <p class="text-xs text-slate-500">${item.desc}</p>
+              </div>
+            </div>
+            <span class="font-extrabold text-sm ${active ? 'text-emerald-700' : 'text-slate-900'}">GH¢ ${price}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectWasteSize(size) {
+      wasteForm.size = size;
+      wasteForm.price = getWastePriceForCollector(getSelectedWasteCollector(), size);
+      renderWasteSizeCards();
+      updateWasteBookButton();
+      lucide.createIcons();
+    }
+
+    function updateWasteBookButton() {
+      const collector = getSelectedWasteCollector();
+      const price = getWastePriceForCollector(collector, wasteForm.size);
+      wasteForm.price = price;
+      const btnText = document.getElementById('bookWasteBtnText');
+      if (btnText) btnText.textContent = `Book ${collector.name} • GH¢ ${price}`;
+    }
+
+    function selectWasteSchedule(schedule) {
+      wasteForm.schedule = schedule;
+      const inst = document.getElementById('w-sched-instant');
+      const later = document.getElementById('w-sched-later');
+      const activeCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-emerald-500 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5';
+      if (inst) inst.className = schedule === 'Instant Pickup' ? activeCls : inactiveCls;
+      if (later) later.className = schedule === 'Schedule Later' ? activeCls : inactiveCls;
+    }
+
+    function selectWastePayment(pay) {
+      wasteForm.payment = pay;
+      const cash = document.getElementById('w-pay-cash');
+      const momo = document.getElementById('w-pay-momo');
+      const activeCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-emerald-500 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5';
+      if (cash) cash.className = pay === 'Cash' ? activeCls : inactiveCls;
+      if (momo) momo.className = pay === 'MoMo' ? activeCls : inactiveCls;
+    }
+
+    function bookWasteOrder() {
+      const collector = getSelectedWasteCollector();
+      const price = getWastePriceForCollector(collector, wasteForm.size);
+      const landmarkInput = document.getElementById('wasteLandmark');
+      const landmark = landmarkInput.value.trim() || `${state.area}, blue gate near junction`;
+
+      const newOrder = {
+        id: 'CD-W' + Math.floor(100 + Math.random() * 900),
+        type: 'waste',
+        collectorId: collector.id,
+        collectorName: collector.name,
+        title: wasteForm.size,
+        qty: 1,
+        price,
+        area: state.area,
+        landmark,
+        schedule: wasteForm.schedule,
+        payment: wasteForm.payment,
+        distance: (0.8 + Math.random() * 2.2).toFixed(1) + ' km',
+        status: 'pending',
+        createdAt: 'Just now'
+      };
+
+      state.orders.unshift(newOrder);
+      saveState();
+      landmarkInput.value = '';
+      renderAll();
+      showToast(`Booked ${collector.name}! Switch to Collector tab to accept.`, 'emerald');
+      document.getElementById('activeOrdersSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ---------------------------------------------------------
+    // COLLECTOR PARTNER: CUSTOM PRICING EDITOR
+    // ---------------------------------------------------------
+    function switchCollectorPartnerTab(tab) {
+      collectorPartnerTab = tab;
+      const jobsPanel = document.getElementById('collectorPartnerJobsPanel');
+      const pricePanel = document.getElementById('collectorPartnerPricingPanel');
+      const jobsBtn = document.getElementById('cpartner-tab-jobs');
+      const priceBtn = document.getElementById('cpartner-tab-pricing');
+
+      const activeCls = 'py-2 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-sm transition flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+
+      if (tab === 'jobs') {
+        jobsPanel.classList.remove('hidden');
+        pricePanel.classList.add('hidden');
+        jobsBtn.className = activeCls;
+        priceBtn.className = inactiveCls;
+      } else {
+        jobsPanel.classList.add('hidden');
+        pricePanel.classList.remove('hidden');
+        priceBtn.className = activeCls;
+        jobsBtn.className = inactiveCls;
+        renderCollectorPricingEditor();
+      }
+    }
+
+    function switchManagedCollector(collectorId) {
+      state.managedCollectorId = collectorId;
+      saveState();
+      renderCollectorView();
+      renderCollectorPricingEditor();
+    }
+
+    function updateCollectorItemPrice(sizeId, value) {
+      const collector = getCollectorById(state.managedCollectorId);
+      const parsed = parseFloat(value);
+      if (!collector || isNaN(parsed) || parsed < 0) return;
+      collector.prices[sizeId] = Math.round(parsed);
+      saveState();
+      renderWasteCollectorSelector();
+      renderWasteSizeCards();
+      updateWasteBookButton();
+      lucide.createIcons();
+      showToast(`Updated ${sizeId} rate for ${collector.name}`, 'emerald');
+    }
+
+    function resetCurrentCollectorPrices() {
+      const collector = getCollectorById(state.managedCollectorId);
+      if (!collector) return;
+      collector.prices = buildDefaultWastePrices(0);
+      saveState();
+      renderCollectorPricingEditor();
+      renderWasteCollectorSelector();
+      renderWasteSizeCards();
+      updateWasteBookButton();
+      lucide.createIcons();
+      showToast(`${collector.name} rates reset to defaults`, 'info');
+    }
+
+    function renderCollectorPricingEditor() {
+      const collector = getCollectorById(state.managedCollectorId);
+      const nameLabel = document.getElementById('pricingCollectorNameLabel');
+      const listEl = document.getElementById('collectorPricingList');
+      if (!collector || !listEl) return;
+
+      if (nameLabel) nameLabel.textContent = collector.name;
+
+      listEl.innerHTML = WASTE_CATALOG.map(item => {
+        const currentPrice = getWastePriceForCollector(collector, item.id);
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">${item.id}</p>
+              <p class="text-[10px] text-slate-500 truncate">${item.desc}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs font-bold text-slate-500">GH¢</span>
+              <input type="number" min="0" step="1" value="${currentPrice}" onchange="updateCollectorItemPrice('${item.id}', this.value)" class="w-16 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-emerald-700 text-right focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateLaundrySummary() {
+      const { totalItems, totalPrice, shop, tierAddon } = getLaundryCartTotals();
+      const countEl = document.getElementById('laundrySummaryCount');
+      const tierEl = document.getElementById('laundrySummaryTier');
+      const totalEl = document.getElementById('laundrySummaryTotal');
+      const btnText = document.getElementById('bookLaundryBtnText');
+      const clearBtn = document.getElementById('clearCartBtn');
+
+      if (countEl) countEl.textContent = `${totalItems} item${totalItems === 1 ? '' : 's'} • ${shop.name}`;
+      if (tierEl) tierEl.textContent = `${laundryForm.tier} (${tierAddon > 0 ? `+GH¢ ${tierAddon}/item` : 'Base price'})`;
+      if (totalEl) totalEl.textContent = `GH¢ ${totalPrice}`;
+      if (clearBtn) clearBtn.classList.toggle('hidden', totalItems === 0);
+      if (btnText) {
+        btnText.textContent = totalItems > 0
+          ? `Book ${shop.name} • GH¢ ${totalPrice}`
+          : 'Select items to book laundry';
+      }
+    }
+
+    function selectLaundryPayment(pay) {
+      laundryForm.payment = pay;
+      const cash = document.getElementById('l-pay-cash');
+      const momo = document.getElementById('l-pay-momo');
+      const activeCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-sky-500 bg-sky-50 text-sky-700 flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5';
+      cash.className = pay === 'Cash' ? activeCls : inactiveCls;
+      momo.className = pay === 'MoMo' ? activeCls : inactiveCls;
+    }
+
+    function bookLaundryOrder() {
+      const { totalItems, totalPrice, items, shop, tierAddon } = getLaundryCartTotals();
+      if (totalItems === 0) {
+        showToast('Please add at least one garment item first.', 'sky');
+        return;
+      }
+
+      const landmarkInput = document.getElementById('laundryLandmark');
+      const landmark = landmarkInput.value.trim() || `${state.area}, near pharmacy`;
+      const windowVal = document.getElementById('laundryWindow').value;
+
+      const newOrder = {
+        id: 'CD-L' + Math.floor(100 + Math.random() * 900),
+        type: 'laundry',
+        shopId: shop.id,
+        shopName: shop.name,
+        title: laundryForm.tier,
+        tierAddon,
+        items,
+        qty: totalItems,
+        price: totalPrice,
+        area: state.area,
+        landmark,
+        schedule: windowVal,
+        payment: laundryForm.payment,
+        distance: (1.0 + Math.random() * 2.5).toFixed(1) + ' km',
+        status: 'pending',
+        createdAt: 'Just now'
+      };
+
+      state.orders.unshift(newOrder);
+      saveState();
+      landmarkInput.value = '';
+      laundryForm.cart = {};
+      renderLaundryCatalog();
+      updateLaundrySummary();
+      renderAll();
+      showToast(`Booked ${shop.name}! Check the Laundry tab to verify items.`, 'sky');
+      document.getElementById('activeOrdersSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ---------------------------------------------------------
+    // LAUNDRY PARTNER: CUSTOM PRICING EDITOR
+    // ---------------------------------------------------------
+    function getShopById(shopId) {
+      return state.laundryShops.find(s => s.id === shopId) || state.laundryShops[0];
+    }
+
+    function getSelectedLaundryShop() {
+      return getShopById(laundryForm.shopId);
+    }
+
+    function getItemPriceForShop(shop, itemId) {
+      if (shop && shop.prices && typeof shop.prices[itemId] === 'number') {
+        return shop.prices[itemId];
+      }
+      const meta = LAUNDRY_CATALOG.find(i => i.id === itemId);
+      return meta ? meta.price : 0;
+    }
+
+    function getTierAddonForShop(shop, tierName) {
+      if (shop && shop.tierAddons && typeof shop.tierAddons[tierName] === 'number') {
+        return shop.tierAddons[tierName];
+      }
+      return tierName === 'Wash & Iron' ? 3 : (tierName === 'Dry Clean' ? 10 : 0);
+    }
+
+    function selectLaundryShop(shopId) {
+      laundryForm.shopId = shopId;
+      renderLaundryShopSelector();
+      renderLaundryCatalog();
+      updateLaundrySummary();
+      lucide.createIcons();
+    }
+
+    function renderLaundryShopSelector() {
+      const container = document.getElementById('laundryShopSelector');
+      if (!container) return;
+      container.innerHTML = state.laundryShops.map(shop => {
+        const active = shop.id === laundryForm.shopId;
+        const shirtPrice = getItemPriceForShop(shop, 'shirt');
+        return `
+          <button type="button" onclick="selectLaundryShop('${shop.id}')" class="text-left p-2.5 rounded-xl border-2 transition ${active ? 'border-sky-500 bg-sky-50 shadow-sm' : 'border-slate-200 bg-white hover:border-sky-300'}">
+            <div class="flex items-center justify-between gap-1">
+              <p class="font-bold text-xs text-slate-900 truncate">${shop.name}</p>
+              <span class="text-[10px] font-bold text-amber-600 shrink-0">★ ${shop.rating}</span>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-0.5 truncate">${shop.area}</p>
+            <p class="text-[10px] font-semibold ${active ? 'text-sky-700' : 'text-slate-600'} mt-1">Shirt: GH¢ ${shirtPrice}</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectLaundryTier(tier) {
+      laundryForm.tier = tier;
+      document.querySelectorAll('.laundry-tier-btn').forEach(btn => {
+        const active = btn.getAttribute('data-tier') === tier;
+        btn.className = active
+          ? 'laundry-tier-btn p-2.5 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-800 text-center transition shadow-sm'
+          : 'laundry-tier-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-sky-300 text-center transition';
+      });
+      renderLaundryCatalog();
+      updateLaundrySummary();
+    }
+
+    function filterLaundryCategory(cat) {
+      laundryForm.category = cat;
+      document.querySelectorAll('.laundry-cat-btn').forEach(btn => {
+        const active = btn.getAttribute('data-cat') === cat;
+        btn.className = active
+          ? 'laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-600 text-white shadow-sm transition'
+          : 'laundry-cat-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:border-sky-300 transition';
+      });
+      renderLaundryCatalog();
+    }
+
+    function adjustCartItem(itemId, delta) {
+      const current = laundryForm.cart[itemId] || 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        delete laundryForm.cart[itemId];
+      } else {
+        laundryForm.cart[itemId] = next;
+      }
+      renderLaundryCatalog();
+      updateLaundrySummary();
+    }
+
+    function clearLaundryCart() {
+      laundryForm.cart = {};
+      renderLaundryCatalog();
+      updateLaundrySummary();
+    }
+
+    function renderLaundryCatalog() {
+      const listEl = document.getElementById('laundryCatalogList');
+      if (!listEl) return;
+      const shop = getSelectedLaundryShop();
+      const ironAddon = getTierAddonForShop(shop, 'Wash & Iron');
+      const dryAddon = getTierAddonForShop(shop, 'Dry Clean');
+      const ironSub = document.getElementById('tier-sub-iron');
+      const drySub = document.getElementById('tier-sub-dry');
+      if (ironSub) ironSub.textContent = ironAddon > 0 ? `+GH¢ ${ironAddon}/item` : 'Base price';
+      if (drySub) drySub.textContent = dryAddon > 0 ? `+GH¢ ${dryAddon}/item` : 'Base price';
+
+      const addon = getTierAddonForShop(shop, laundryForm.tier);
+      const filtered = laundryForm.category === 'All'
+        ? LAUNDRY_CATALOG
+        : LAUNDRY_CATALOG.filter(item => item.category === laundryForm.category);
+
+      listEl.innerHTML = filtered.map(item => {
+        const basePrice = getItemPriceForShop(shop, item.id);
+        const unitPrice = basePrice + addon;
+        const qty = laundryForm.cart[item.id] || 0;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border ${qty > 0 ? 'border-sky-400 bg-sky-50/40' : 'border-slate-200'} transition">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">${item.name}</p>
+              <p class="text-[11px] font-semibold text-sky-700">GH¢ ${unitPrice} <span class="text-[10px] font-normal text-slate-400">/ item</span></p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="adjustCartItem('${item.id}', -1)" class="w-7 h-7 rounded-lg ${qty > 0 ? 'bg-sky-100 text-sky-700 hover:bg-sky-200' : 'bg-slate-100 text-slate-400'} font-bold text-sm flex items-center justify-center transition">−</button>
+              <span class="w-4 text-center text-xs font-extrabold text-slate-900">${qty}</span>
+              <button type="button" onclick="adjustCartItem('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-sky-600 text-white hover:bg-sky-700 font-bold text-sm flex items-center justify-center transition">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getLaundryCartTotals() {
+      const shop = getSelectedLaundryShop();
+      const tierAddon = getTierAddonForShop(shop, laundryForm.tier);
+      let totalItems = 0;
+      let totalPrice = 0;
+      const items = [];
+      Object.entries(laundryForm.cart).forEach(([itemId, qty]) => {
+        if (qty <= 0) return;
+        const meta = LAUNDRY_CATALOG.find(i => i.id === itemId);
+        if (!meta) return;
+        const baseUnit = getItemPriceForShop(shop, itemId);
+        totalItems += qty;
+        totalPrice += (baseUnit + tierAddon) * qty;
+        items.push({ name: meta.name, qty, unitPrice: baseUnit });
+      });
+      return { totalItems, totalPrice, items, shop, tierAddon };
+    }
+
+    function switchLaundryPartnerTab(tab) {
+      laundryPartnerTab = tab;
+      const jobsPanel = document.getElementById('laundryPartnerJobsPanel');
+      const pricePanel = document.getElementById('laundryPartnerPricingPanel');
+      const jobsBtn = document.getElementById('lpartner-tab-jobs');
+      const priceBtn = document.getElementById('lpartner-tab-pricing');
+
+      const activeCls = 'py-2 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+
+      if (tab === 'jobs') {
+        jobsPanel.classList.remove('hidden');
+        pricePanel.classList.add('hidden');
+        jobsBtn.className = activeCls;
+        priceBtn.className = inactiveCls;
+      } else {
+        jobsPanel.classList.add('hidden');
+        pricePanel.classList.remove('hidden');
+        priceBtn.className = activeCls;
+        jobsBtn.className = inactiveCls;
+        renderPartnerPricingEditor();
+      }
+    }
+
+    function switchManagedShop(shopId) {
+      state.managedShopId = shopId;
+      saveState();
+      renderLaundryView();
+      renderPartnerPricingEditor();
+    }
+
+    function updateShopItemPrice(itemId, value) {
+      const shop = getShopById(state.managedShopId);
+      const parsed = parseFloat(value);
+      if (!shop || isNaN(parsed) || parsed < 0) return;
+      shop.prices[itemId] = Math.round(parsed);
+      saveState();
+      renderLaundryShopSelector();
+      renderLaundryCatalog();
+      updateLaundrySummary();
+      showToast(`Updated price for ${shop.name}`, 'sky');
+    }
+
+    function updateShopTierAddon(tierName, value) {
+      const shop = getShopById(state.managedShopId);
+      const parsed = parseFloat(value);
+      if (!shop || isNaN(parsed) || parsed < 0) return;
+      shop.tierAddons[tierName] = Math.round(parsed);
+      saveState();
+      renderLaundryCatalog();
+      updateLaundrySummary();
+      showToast(`${tierName} add-on updated for ${shop.name}`, 'sky');
+    }
+
+    function resetCurrentShopPrices() {
+      const shop = getShopById(state.managedShopId);
+      if (!shop) return;
+      shop.prices = buildDefaultPrices(0);
+      shop.tierAddons = { 'Wash & Fold': 0, 'Wash & Iron': 3, 'Dry Clean': 10 };
+      saveState();
+      renderPartnerPricingEditor();
+      renderLaundryShopSelector();
+      renderLaundryCatalog();
+      updateLaundrySummary();
+      showToast(`${shop.name} prices reset to defaults`, 'info');
+    }
+
+    function renderPartnerPricingEditor() {
+      const shop = getShopById(state.managedShopId);
+      const nameLabel = document.getElementById('pricingShopNameLabel');
+      const ironInput = document.getElementById('editAddonIron');
+      const dryInput = document.getElementById('editAddonDry');
+      const listEl = document.getElementById('partnerPricingList');
+      if (!shop || !listEl) return;
+
+      if (nameLabel) nameLabel.textContent = shop.name;
+      if (ironInput) ironInput.value = getTierAddonForShop(shop, 'Wash & Iron');
+      if (dryInput) dryInput.value = getTierAddonForShop(shop, 'Dry Clean');
+
+      listEl.innerHTML = LAUNDRY_CATALOG.map(item => {
+        const currentPrice = getItemPriceForShop(shop, item.id);
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">${item.name}</p>
+              <p class="text-[10px] text-slate-500">${item.category}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs font-bold text-slate-500">GH¢</span>
+              <input type="number" min="0" step="1" value="${currentPrice}" onchange="updateShopItemPrice('${item.id}', this.value)" class="w-16 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-sky-700 text-right focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateLaundrySummary() {
+      const { totalItems, totalPrice } = getLaundryCartTotals();
+      const countEl = document.getElementById('laundrySummaryCount');
+      const tierEl = document.getElementById('laundrySummaryTier');
+      const totalEl = document.getElementById('laundrySummaryTotal');
+      const btnText = document.getElementById('bookLaundryBtnText');
+      const clearBtn = document.getElementById('clearCartBtn');
+
+      if (countEl) countEl.textContent = `${totalItems} item${totalItems === 1 ? '' : 's'} selected`;
+      if (tierEl) tierEl.textContent = `${laundryForm.tier} (${laundryForm.tierAddon > 0 ? `+GH¢ ${laundryForm.tierAddon}/item` : 'Base price'})`;
+      if (totalEl) totalEl.textContent = `GH¢ ${totalPrice}`;
+      if (clearBtn) clearBtn.classList.toggle('hidden', totalItems === 0);
+      if (btnText) {
+        btnText.textContent = totalItems > 0
+          ? `Book Laundry Pickup • GH¢ ${totalPrice}`
+          : 'Select items to book laundry';
+      }
+    }
+
+    function selectLaundryPayment(pay) {
+      laundryForm.payment = pay;
+      const cash = document.getElementById('l-pay-cash');
+      const momo = document.getElementById('l-pay-momo');
+      const activeCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-sky-500 bg-sky-50 text-sky-700 flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5';
+      cash.className = pay === 'Cash' ? activeCls : inactiveCls;
+      momo.className = pay === 'MoMo' ? activeCls : inactiveCls;
+    }
+
+    function bookLaundryOrder() {
+      const { totalItems, totalPrice, items } = getLaundryCartTotals();
+      if (totalItems === 0) {
+        showToast('Please add at least one garment item first.', 'sky');
+        return;
+      }
+
+      const landmarkInput = document.getElementById('laundryLandmark');
+      const landmark = landmarkInput.value.trim() || `${state.area}, near pharmacy`;
+      const windowVal = document.getElementById('laundryWindow').value;
+
+      const newOrder = {
+        id: 'CD-L' + Math.floor(100 + Math.random() * 900),
+        type: 'laundry',
+        title: laundryForm.tier,
+        tierAddon: laundryForm.tierAddon,
+        items,
+        qty: totalItems,
+        price: totalPrice,
+        area: state.area,
+        landmark,
+        schedule: windowVal,
+        payment: laundryForm.payment,
+        distance: (1.0 + Math.random() * 2.5).toFixed(1) + ' km',
+        status: 'pending',
+        createdAt: 'Just now'
+      };
+
+      state.orders.unshift(newOrder);
+      saveState();
+      landmarkInput.value = '';
+      laundryForm.cart = {};
+      renderLaundryCatalog();
+      updateLaundrySummary();
+      renderAll();
+      showToast('Laundry pickup booked! Check the Laundry tab to verify items.', 'sky');
+      document.getElementById('activeOrdersSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ---------------------------------------------------------
+    // HOUSEHOLD: LAUNDRY FORM HANDLERS
+    // ---------------------------------------------------------
+    function selectLaundryType(type, unitPrice) {
+      laundryForm.type = type;
+      laundryForm.unitPrice = unitPrice;
+      document.querySelectorAll('.laundry-type-card').forEach(card => {
+        const active = card.getAttribute('data-type') === type;
+        card.className = active
+          ? 'laundry-type-card w-full text-left p-3 rounded-xl border-2 border-sky-500 bg-sky-50/70 transition flex items-center justify-between shadow-sm'
+          : 'laundry-type-card w-full text-left p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-sky-300 transition flex items-center justify-between';
+      });
+      updateLaundryTotal();
+    }
+
+    function adjustLaundryQty(delta) {
+      laundryForm.qty = Math.max(1, Math.min(10, laundryForm.qty + delta));
+      document.getElementById('laundryQty').textContent = laundryForm.qty;
+      updateLaundryTotal();
+    }
+
+    function updateLaundryTotal() {
+      const total = laundryForm.unitPrice * laundryForm.qty;
+      document.getElementById('bookLaundryBtnText').textContent = `Book Laundry Pickup • GH¢ ${total}`;
+    }
+
+    function selectLaundryPayment(pay) {
+      laundryForm.payment = pay;
+      const cash = document.getElementById('l-pay-cash');
+      const momo = document.getElementById('l-pay-momo');
+      const activeCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-sky-500 bg-sky-50 text-sky-700 flex items-center justify-center gap-1.5';
+      const inactiveCls = 'py-2 px-3 rounded-xl text-xs font-semibold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5';
+      cash.className = pay === 'Cash' ? activeCls : inactiveCls;
+      momo.className = pay === 'MoMo' ? activeCls : inactiveCls;
+    }
+
+    function bookLaundryOrder() {
+      const landmarkInput = document.getElementById('laundryLandmark');
+      const landmark = landmarkInput.value.trim() || `${state.area}, near pharmacy`;
+      const windowVal = document.getElementById('laundryWindow').value;
+      const total = laundryForm.unitPrice * laundryForm.qty;
+
+      const newOrder = {
+        id: 'CD-L' + Math.floor(100 + Math.random() * 900),
+        type: 'laundry',
+        title: laundryForm.type,
+        qty: laundryForm.qty,
+        price: total,
+        area: state.area,
+        landmark,
+        schedule: windowVal,
+        payment: laundryForm.payment,
+        distance: (1.0 + Math.random() * 2.5).toFixed(1) + ' km',
+        status: 'pending',
+        createdAt: 'Just now'
+      };
+
+      state.orders.unshift(newOrder);
+      saveState();
+      landmarkInput.value = '';
+      renderAll();
+      showToast('Laundry pickup booked! Check the Laundry tab to accept it.', 'sky');
+      document.getElementById('activeOrdersSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ---------------------------------------------------------
+    // ORDER STATUS ACTIONS
+    // ---------------------------------------------------------
+    function advanceOrderStatus(orderId, nextStatus) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = nextStatus;
+      saveState();
+      renderAll();
+
+      const labelMap = {
+        accepted: 'Job accepted!',
+        on_the_way: 'Status updated: On the Way',
+        picked_up: 'Marked as Picked Up',
+        washing: 'Now Washing & Ironing',
+        completed: 'Order Completed! Earnings added.'
+      };
+      showToast(labelMap[nextStatus] || 'Status updated', order.type === 'waste' ? 'emerald' : 'sky');
+    }
+
+    function cancelOrder(orderId) {
+      state.orders = state.orders.filter(o => o.id !== orderId);
+      saveState();
+      renderAll();
+      showToast('Order cancelled', 'info');
+    }
+
+    function toggleOnline(provider) {
+      if (provider === 'collector') {
+        state.collectorOnline = !state.collectorOnline;
+        showToast(state.collectorOnline ? 'You are now Online for pickups' : 'You are now Offline', state.collectorOnline ? 'emerald' : 'info');
+      } else {
+        state.laundryOnline = !state.laundryOnline;
+        showToast(state.laundryOnline ? 'Laundry shop is now Online' : 'Laundry shop is now Offline', state.laundryOnline ? 'sky' : 'info');
+      }
+      saveState();
+      renderAll();
+    }
+
+    // ---------------------------------------------------------
+    // RENDERING HELPERS
+    // ---------------------------------------------------------
+    function getStatusStepInfo(order) {
+      if (order.type === 'waste') {
+        const steps = ['pending', 'accepted', 'on_the_way', 'picked_up', 'completed'];
+        const labels = {
+          pending: 'Pending',
+          accepted: 'Accepted',
+          on_the_way: 'On the Way',
+          picked_up: 'Picked Up',
+          completed: 'Completed'
+        };
+        const idx = steps.indexOf(order.status);
+        const pct = Math.round(((idx + 1) / steps.length) * 100);
+        return { label: labels[order.status], pct, isDone: order.status === 'completed' };
+      } else {
+        const steps = ['pending', 'accepted', 'on_the_way', 'picked_up', 'washing', 'completed'];
+        const labels = {
+          pending: 'Pending',
+          accepted: 'Accepted',
+          on_the_way: 'On the Way',
+          picked_up: 'Picked Up',
+          washing: 'Washing & Ironing',
+          completed: 'Completed & Delivered'
+        };
+        const idx = steps.indexOf(order.status);
+        const pct = Math.round(((idx + 1) / steps.length) * 100);
+        return { label: labels[order.status], pct, isDone: order.status === 'completed' };
+      }
+    }
+
+    function renderAll() {
+      // Sync area selector
+      document.getElementById('areaSelect').value = state.area;
+      document.getElementById('mapAreaLabel').textContent = `${state.area}, Accra`;
+      document.getElementById('laundryAreaText').textContent = state.area;
+
+      // Update live pending badges on role switcher
+      const pendingWaste = state.orders.filter(o => o.type === 'waste' && o.status === 'pending').length;
+      const pendingLaundry = state.orders.filter(o => o.type === 'laundry' && o.status === 'pending').length;
+
+      const bCol = document.getElementById('badge-collector');
+      bCol.textContent = pendingWaste;
+      bCol.classList.toggle('hidden', pendingWaste === 0);
+
+      const bLau = document.getElementById('badge-laundry');
+      bLau.textContent = pendingLaundry;
+      bLau.classList.toggle('hidden', pendingLaundry === 0);
+
+      renderHouseholdOrders();
+      renderWasteCollectorSelector();
+      renderWasteSizeCards();
+      updateWasteBookButton();
+      renderCollectorView();
+      renderCollectorPricingEditor();
+      renderLaundryView();
+      renderLaundryShopSelector();
+      renderLaundryCatalog();
+      renderPartnerPricingEditor();
+      updateLaundrySummary();
+      lucide.createIcons();
+    }
+
+    function renderHouseholdOrders() {
+      const container = document.getElementById('householdOrdersList');
+      document.getElementById('orderCountLabel').textContent = `${state.orders.length} order${state.orders.length === 1 ? '' : 's'}`;
+
+      if (state.orders.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">
+            <p class="text-sm font-semibold text-slate-700">No active orders yet</p>
+            <p class="text-xs text-slate-500 mt-1">Book a rubbish collector or laundry pickup above.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.orders.map(order => {
+        const isWaste = order.type === 'waste';
+        const info = getStatusStepInfo(order);
+        const accentText = isWaste ? 'text-emerald-700' : 'text-sky-700';
+        const accentBg = isWaste ? 'bg-emerald-500' : 'bg-sky-500';
+        const badgeBg = isWaste ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700';
+        const iconName = isWaste ? 'trash-2' : 'shirt';
+        const itemsSummary = !isWaste && Array.isArray(order.items) && order.items.length > 0
+          ? `<div class="mt-2 flex flex-wrap gap-1">
+              ${order.items.map(it => `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100">${it.qty}× ${it.name}</span>`).join('')}
+            </div>`
+          : '';
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl ${badgeBg} flex items-center justify-center shrink-0">
+                  <i data-lucide="${iconName}" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="font-bold text-sm text-slate-900 leading-tight">${order.title} ${!isWaste ? `(${order.qty} item${order.qty > 1 ? 's' : ''})` : ''}</p>
+                  <p class="text-[11px] text-slate-500 mt-0.5">${order.id} • ${order.createdAt}</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="font-extrabold text-sm text-slate-900">GH¢ ${order.price}</p>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${order.payment}</span>
+              </div>
+            </div>
+
+            ${itemsSummary}
+
+            <div class="mt-2.5 text-xs text-slate-600 flex items-start gap-1.5">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+              <span>${order.landmark}</span>
+            </div>
+
+            <!-- Live Status Progress Bar -->
+            <div class="mt-3">
+              <div class="flex items-center justify-between text-[11px] font-semibold mb-1">
+                <span class="${info.isDone ? 'text-emerald-700' : accentText}">${info.label}</span>
+                <span class="text-slate-400">${info.pct}%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="${accentBg} h-full rounded-full transition-all duration-500" style="width: ${info.pct}%"></div>
+              </div>
+            </div>
+
+            ${order.status === 'pending' ? `
+              <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] text-slate-500">Waiting for ${isWaste ? 'collector' : 'laundry partner'}...</span>
+                <button onclick="cancelOrder('${order.id}')" class="text-[11px] font-semibold text-rose-600 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 transition">Cancel</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCollectorView() {
+      const managedCol = getCollectorById(state.managedCollectorId);
+      const headerName = document.getElementById('collectorPartnerHeaderName');
+      const selectEl = document.getElementById('partnerCollectorSelect');
+      if (headerName && managedCol) headerName.textContent = managedCol.name;
+      if (selectEl && managedCol) selectEl.value = managedCol.id;
+
+      // Online status
+      // Earnings with 10% CleanDrop commission deduction
+      const completedWaste = state.orders.filter(o => o.type === 'waste' && o.status === 'completed');
+      const grossTotal = state.collectorBaseEarnings + completedWaste.reduce((sum, o) => sum + o.price, 0);
+      const { fee: totalFee, net: totalNet } = getCommissionBreakdown(grossTotal);
+      document.getElementById('collectorEarnings').textContent = formatGHS(totalNet);
+      const feeEl = document.getElementById('collectorFeeTotal');
+      if (feeEl) feeEl.textContent = formatGHS(totalFee);
+      document.getElementById('collectorCompletedCount').textContent = state.collectorBaseCompleted + completedWaste.length;
+
+      // Jobs list (show orders for managed collector, or legacy unassigned orders)
+      const wasteJobs = state.orders.filter(o => o.type === 'waste' && (!o.collectorId || o.collectorId === state.managedCollectorId));
+      const container = document.getElementById('collectorJobsList');
+
+      if (!state.collectorOnline) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">You are currently <strong>Offline</strong>. Switch Online to receive pickup requests.</div>`;
+        return;
+      }
+
+      if (wasteJobs.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No waste pickup requests right now.</div>`;
+        return;
+      }
+
+      container.innerHTML = wasteJobs.map(job => {
+        const { fee, net } = getCommissionBreakdown(job.price);
+        let actionBtn = '';
+        if (job.status === 'pending') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'accepted')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm">Accept Job • Keep ${formatGHS(net)}</button>`;
+        } else if (job.status === 'accepted') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'on_the_way')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition shadow-sm">Start Trip — On the Way</button>`;
+        } else if (job.status === 'on_the_way') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'picked_up')" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition shadow-sm">Mark Picked Up</button>`;
+        } else if (job.status === 'picked_up') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'completed')" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition shadow-sm">Complete Job • Keep ${formatGHS(net)}</button>`;
+        } else {
+          actionBtn = `<div class="w-full py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs text-center flex items-center justify-center gap-1"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Completed</div>`;
+        }
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 mb-1">${job.schedule}</span>
+                <h4 class="font-bold text-sm text-slate-900">${job.title}</h4>
+              </div>
+              <div class="text-right">
+                <p class="font-extrabold text-base text-emerald-700">GH¢ ${job.price}</p>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${job.payment === 'MoMo' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${job.payment}</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] bg-emerald-50/60 border border-emerald-100 px-2.5 py-1.5 rounded-lg">
+              <span class="text-slate-600">CleanDrop fee (10%): <strong class="text-slate-800">${formatGHS(fee)}</strong></span>
+              <span class="text-emerald-700 font-bold">You keep: ${formatGHS(net)}</span>
+            </div>
+            <div class="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl">
+              <p class="flex items-start gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i><span>${job.landmark}</span></p>
+              <p class="flex items-center gap-1.5 text-slate-500"><i data-lucide="compass" class="w-3.5 h-3.5"></i><span>${job.distance} away • ${job.area}</span></p>
+            </div>
+            ${actionBtn}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLaundryView() {
+      const managedShop = getShopById(state.managedShopId);
+      const headerName = document.getElementById('laundryPartnerHeaderName');
+      const selectEl = document.getElementById('partnerShopSelect');
+      if (headerName && managedShop) headerName.textContent = managedShop.name;
+      if (selectEl && managedShop) selectEl.value = managedShop.id;
+
+      // Online status
+      // Earnings with 10% CleanDrop commission deduction
+      const completedLaundry = state.orders.filter(o => o.type === 'laundry' && o.status === 'completed');
+      const grossTotal = state.laundryBaseEarnings + completedLaundry.reduce((sum, o) => sum + o.price, 0);
+      const { fee: totalFee, net: totalNet } = getCommissionBreakdown(grossTotal);
+      document.getElementById('laundryEarnings').textContent = formatGHS(totalNet);
+      const lFeeEl = document.getElementById('laundryFeeTotal');
+      if (lFeeEl) lFeeEl.textContent = formatGHS(totalFee);
+      document.getElementById('laundryCompletedCount').textContent = state.laundryBaseCompleted + completedLaundry.length;
+
+      // Jobs list (show orders for managed shop, or unassigned legacy orders)
+      const laundryJobs = state.orders.filter(o => o.type === 'laundry' && (!o.shopId || o.shopId === state.managedShopId));
+      const container = document.getElementById('laundryJobsList');
+
+      if (!state.laundryOnline) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">Your shop is currently <strong>Offline</strong>. Switch Online to receive orders.</div>`;
+        return;
+      }
+
+      if (laundryJobs.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No laundry pickup requests right now.</div>`;
+        return;
+      }
+
+      container.innerHTML = laundryJobs.map(job => {
+        const { fee, net } = getCommissionBreakdown(job.price);
+        let actionBtn = '';
+        if (job.status === 'pending') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'accepted')" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition shadow-sm">Accept Order • Keep ${formatGHS(net)}</button>`;
+        } else if (job.status === 'accepted') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'on_the_way')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition shadow-sm">Dispatch Rider — On the Way</button>`;
+        } else if (job.status === 'on_the_way') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'picked_up')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition shadow-sm">Mark Picked Up</button>`;
+        } else if (job.status === 'picked_up') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'washing')" class="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition shadow-sm">Start Washing & Ironing</button>`;
+        } else if (job.status === 'washing') {
+          actionBtn = `<button onclick="advanceOrderStatus('${job.id}', 'completed')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm">Mark Delivered • Keep ${formatGHS(net)}</button>`;
+        } else {
+          actionBtn = `<div class="w-full py-2 rounded-xl bg-sky-50 text-sky-700 font-bold text-xs text-center flex items-center justify-center gap-1"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Completed</div>`;
+        }
+
+        const itemBreakdownHtml = Array.isArray(job.items) && job.items.length > 0
+          ? `<div class="bg-sky-50/70 border border-sky-100 p-2.5 rounded-xl space-y-1">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Itemized Checklist (${job.qty} items)</p>
+              <div class="space-y-1">
+                ${job.items.map(it => {
+                  const unit = it.unitPrice + (job.tierAddon || 0);
+                  return `<div class="flex items-center justify-between text-xs text-slate-700">
+                    <span class="font-medium">${it.qty}× ${it.name}</span>
+                    <span class="text-slate-500 font-semibold">GH¢ ${unit * it.qty}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>`
+          : '';
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 mb-1">${job.qty} Item${job.qty > 1 ? 's' : ''} • ${job.title}</span>
+                <h4 class="font-bold text-sm text-slate-900">${job.id}</h4>
+              </div>
+              <div class="text-right">
+                <p class="font-extrabold text-base text-sky-700">GH¢ ${job.price}</p>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${job.payment === 'MoMo' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${job.payment}</span>
+              </div>
+            </div>
+            ${itemBreakdownHtml}
+            <div class="flex items-center justify-between text-[11px] bg-sky-50/60 border border-sky-100 px-2.5 py-1.5 rounded-lg">
+              <span class="text-slate-600">CleanDrop fee (10%): <strong class="text-slate-800">${formatGHS(fee)}</strong></span>
+              <span class="text-sky-700 font-bold">You keep: ${formatGHS(net)}</span>
+            </div>
+            <div class="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl">
+              <p class="flex items-start gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5"></i><span>${job.schedule}</span></p>
+              <p class="flex items-start gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5"></i><span>${job.landmark}</span></p>
+            </div>
+            ${actionBtn}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // TOAST NOTIFICATIONS & RESET
+    // ---------------------------------------------------------
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        emerald: 'bg-slate-900 text-white border-l-4 border-emerald-500',
+        sky: 'bg-slate-900 text-white border-l-4 border-sky-500',
+        info: 'bg-slate-900 text-white border-l-4 border-slate-400'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[tone] || colors.info} px-3.5 py-2.5 rounded-xl shadow-xl text-xs font-medium animate-fade-up`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      renderAll();
+      showToast('Demo data reset to defaults', 'info');
+    });
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
